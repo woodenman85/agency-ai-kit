@@ -11,7 +11,7 @@
 export function buildFooter(cfg) {
   if (cfg.compliance_footer) return cfg.compliance_footer;
   const kind = 'Independent insurance agency. ';
-  return `<p>------------------------------------------------------------------</p>\n<p>${cfg.agency_name}. ${cfg.owner_name}, NPN ${cfg.npn}. ${kind}Agents are independent contractors compensated by commission; this position does not offer a salary, hourly wage, or guaranteed income. A state life insurance license is required before soliciting or selling business, and licensing timelines vary by state. Individual results depend on individual effort and are not guaranteed. Equal opportunity — we consider every applicant regardless of race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability, or veteran status.</p>`;
+  return `<p>------------------------------------------------------------------</p>\n<p>${cfg.agency_name}. ${cfg.owner_name}, NPN ${cfg.npn}. ${kind}Agents are independent contractors (1099) paid under contract. A state life insurance license is required before soliciting or selling business, and licensing timelines vary by state. Equal opportunity — we consider every applicant regardless of race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability, or veteran status.</p>`;
 }
 
 /**
