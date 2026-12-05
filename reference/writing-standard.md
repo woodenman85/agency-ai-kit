@@ -35,8 +35,8 @@ is NOT for, and how to apply.</p>
 
 ## Content
 
-- **Name the deal in the opening.** Remote, 1099 independent contractor, earnings
-  based on production, life insurance sales. Do not bury the employment model under
+- **Name the deal in the opening.** Remote, life insurance sales, paid
+  under an independent contractor (1099) contract. Do not bury the employment model under
   mission language.
 - **Make the day-to-day tangible.** Convey these facts in whatever words fit the
   angle: the agent contacts people who already asked for information; coverage

@@ -73,5 +73,5 @@ Run this check on every posting:
 1. Any number that could be read as pay? → remove it.
 2. Any promise about what the candidate will get? → make it conditional or remove it.
 3. Every provision in "What we provide" traceable to `config/agency.json`? → if not, cut it.
-4. `1099` present, production-based earnings stated, remote stated, footer attached,
+4. `1099` present, independent contractor (1099) contract stated, remote stated, footer attached,
    and none of the Manatal-flagged phrasings above? → if not, fix.

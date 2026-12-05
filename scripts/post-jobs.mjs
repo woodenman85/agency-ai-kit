@@ -61,7 +61,13 @@ posts.forEach((p, i) => {
   if (!d.includes('<h3>')) problems.push(`${where}: no <h3> sections — see reference/writing-standard.md`);
   if (p.city && new RegExp(p.city, 'i').test(p.title)) problems.push(`${where}: city belongs in the city field, not the title`);
   if (excluded.includes((p.state || '').toLowerCase())) problems.push(`${where}: ${p.state} is in excluded_states in config/agency.json`);
-  if (/\$\s?\d|\d{2,3}\s?k\b/i.test(d.replace(/<[^>]+>/g, ''))) problems.push(`${where}: contains what looks like a pay figure — read reference/compliance.md`);
+  // A carrier-supplied compliance_footer is used verbatim, so it is left out of the wording check.
+  const text = (cfg.compliance_footer ? d.replace(cfg.compliance_footer, '') : d).replace(/<[^>]+>/g, ' ');
+  if (/\$\s?\d|\d{2,3}\s?k\b/i.test(text)) problems.push(`${where}: contains what looks like a pay figure — read reference/compliance.md`);
+  // Pay is described only as an independent contractor (1099) contract. These are the
+  // phrasings Manatal's Trust & Safety flags, and the employee-pay words a 1099 role never has.
+  const banned = text.match(/commission|\b(salary|salaried|hourly|wages?|W-?2)\b/i);
+  if (banned) problems.push(`${where}: says "${banned[0]}" — describe pay only as an independent contractor (1099) contract`);
 });
 if (problems.length) {
   console.error('Refusing to send. Fix these first:\n');
