@@ -8,12 +8,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from './env.mjs';
+import { footerMarker } from './footer.mjs';
 import { api, fetchAll, pause } from './manatal.mjs';
 
 
 const args = new Set(process.argv.slice(2));
 const LIVE = args.has('--live');
 const PUBLISH = args.has('--publish');
+
+/** Manatal ignores is_published on create — every job arrives as a draft — so
+ *  publishing always takes a second PATCH. Never trust the request over the response. */
+async function publish(job) {
+  const res = await api(`jobs/${job.id}/`, { method: 'PATCH', body: JSON.stringify({ is_published: true }) });
+  return res.ok;
+}
 
 if (args.has('--list')) {
   const { rows: jobs, count, complete } = await fetchAll('jobs/');
@@ -37,6 +45,10 @@ if (!fs.existsSync(postsPath)) { console.error('posts.json is missing. Write the
 const posts = JSON.parse(fs.readFileSync(postsPath, 'utf8'));
 
 // ── guard rails: refuse to send a posting that fails the basics ──────
+const footer = footerMarker(cfg);
+// States this agency will not post in at all — e.g. one whose advertising rules
+// the agency has not cleared. Enforced here so it cannot be forgotten in a bulk run.
+const excluded = (cfg.excluded_states || []).map((x) => x.toLowerCase());
 const problems = [];
 posts.forEach((p, i) => {
   const where = `posts.json[${i}] "${p.title || '(no title)'}"`;
@@ -45,10 +57,17 @@ posts.forEach((p, i) => {
   const d = p.description;
   if (!d.includes('1099')) problems.push(`${where}: description never says 1099`);
   if (!/independent[- ]contractor/i.test(d) || !/\bcontract\b/i.test(d)) problems.push(`${where}: never says the role is paid under an independent contractor (1099) contract`);
-  if (!/NPN/i.test(d)) problems.push(`${where}: compliance footer is missing`);
+  if (!d.toLowerCase().includes(footer.needle.toLowerCase())) problems.push(`${where}: missing ${footer.label}`);
   if (!d.includes('<h3>')) problems.push(`${where}: no <h3> sections — see reference/writing-standard.md`);
   if (p.city && new RegExp(p.city, 'i').test(p.title)) problems.push(`${where}: city belongs in the city field, not the title`);
-  if (/\$\s?\d|\d{2,3}\s?k\b/i.test(d.replace(/<[^>]+>/g, ''))) problems.push(`${where}: contains what looks like a pay figure — read reference/compliance.md`);
+  if (excluded.includes((p.state || '').toLowerCase())) problems.push(`${where}: ${p.state} is in excluded_states in config/agency.json`);
+  // A carrier-supplied compliance_footer is used verbatim, so it is left out of the wording check.
+  const text = (cfg.compliance_footer ? d.replace(cfg.compliance_footer, '') : d).replace(/<[^>]+>/g, ' ');
+  if (/\$\s?\d|\d{2,3}\s?k\b/i.test(text)) problems.push(`${where}: contains what looks like a pay figure — read reference/compliance.md`);
+  // Pay is described only as an independent contractor (1099) contract. These are the
+  // phrasings Manatal's Trust & Safety flags, and the employee-pay words a 1099 role never has.
+  const banned = text.match(/commission|\b(salary|salaried|hourly|wages?|W-?2)\b/i);
+  if (banned) problems.push(`${where}: says "${banned[0]}" — describe pay only as an independent contractor (1099) contract`);
 });
 if (problems.length) {
   console.error('Refusing to send. Fix these first:\n');
@@ -62,18 +81,36 @@ if (!listComplete) {
   console.error(`Manatal reports ${existingCount} jobs but the list returned only ${existing.length}, so the duplicate check can't be trusted. Refusing to create anything.`);
   process.exit(1);
 }
-const seen = new Set(existing.map((j) => `${j.position_name}|${j.city || ''}`.toLowerCase()));
-const fresh = posts.filter((p) => !seen.has(`${p.title}|${p.city || ''}`.toLowerCase()));
-const skipped = posts.length - fresh.length;
+const key_ = (name, city) => `${name}|${city || ''}`.toLowerCase();
+const byKey = new Map(existing.map((j) => [key_(j.position_name, j.city), j]));
+
+const fresh = posts.filter((p) => !byKey.has(key_(p.title, p.city)));
+// Postings that already exist as unpublished drafts. With --publish these get
+// PATCHed live rather than silently skipped as duplicates.
+const drafts = posts
+  .map((p) => byKey.get(key_(p.title, p.city)))
+  .filter((j) => j && !j.is_published);
+const alreadyLive = posts.length - fresh.length - drafts.length;
 
 console.log(`${posts.length} posting(s) in posts.json`);
-if (skipped) console.log(`${skipped} already exist in Manatal — skipping those`);
+if (alreadyLive) console.log(`${alreadyLive} already published in Manatal — leaving alone`);
+if (drafts.length) console.log(`${drafts.length} already exist as drafts${PUBLISH ? ' — will be PUBLISHED' : ' — add --publish to publish them'}`);
 console.log(`${fresh.length} to create${LIVE ? (PUBLISH ? ' and PUBLISH publicly' : ' as unpublished drafts') : ''}\n`);
 
 if (!LIVE) {
   for (const p of fresh) console.log(`  would create: ${p.title}  (${p.city || 'no city'}, ${p.state || '-'})`);
+  if (PUBLISH) for (const j of drafts) console.log(`  would publish existing draft ${j.id}: ${j.position_name}  (${j.city || 'no city'})`);
   console.log('\nDry run — nothing was sent. Add --live to create drafts, --live --publish to go public.');
   process.exit(0);
+}
+
+// ── publish drafts that already exist ────────────────────────────────
+let published = 0;
+if (PUBLISH && drafts.length) {
+  for (const j of drafts) {
+    if (await publish(j)) { published++; console.log(`  published  ${j.position_name} -> ${j.career_page_url}`); }
+    else console.log(`  FAILED to publish ${j.id} ${j.position_name} — re-run to retry`);
+  }
 }
 
 // ── send, in small batches ───────────────────────────────────────────
@@ -101,11 +138,23 @@ for (let i = 0; i < fresh.length; i += 5) {
     return await res.json();
   }));
   for (const r of results) {
-    if (r.error) console.log(`  FAILED  ${r.title}: ${r.error}`);
-    else { created.push(r); console.log(`  ok      ${r.position_name} -> ${r.career_page_url}`); }
+    if (r.error) { console.log(`  FAILED  ${r.title}: ${r.error}`); continue; }
+    created.push(r);
+    // The create call reports is_published:false regardless of what we asked for.
+    if (PUBLISH && !r.is_published) {
+      if (await publish(r)) { r.is_published = true; published++; }
+      else console.log(`  created but NOT published: ${r.position_name} — re-run with --publish`);
+    }
+    console.log(`  ${r.is_published ? 'live    ' : 'draft   '} ${r.position_name} -> ${r.career_page_url}`);
   }
   if (i + 5 < fresh.length) await pause(1200);
 }
 
-console.log(`\n${created.length} created${PUBLISH ? ' and live' : ' as drafts (publish them in Manatal or re-run with --publish)'}.`);
+const summary = [];
+if (created.length) summary.push(`${created.length} created`);
+if (published) summary.push(`${published} published live`);
+const stillDraft = created.filter((j) => !j.is_published).length;
+if (stillDraft && PUBLISH) summary.push(`${stillDraft} still draft — re-run with --publish`);
+console.log(`\n${summary.join(', ') || 'Nothing to do'}.`);
+if (created.length && !PUBLISH) console.log('They are not public yet. Publish them in Manatal, or re-run the same command with --publish.');
 if (created.length) fs.writeFileSync(path.join(ROOT, 'last-run.json'), JSON.stringify(created.map((j) => ({ id: j.id, title: j.position_name, url: j.career_page_url })), null, 2));
