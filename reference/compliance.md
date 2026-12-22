@@ -60,9 +60,11 @@ sex, sexual orientation, gender identity, national origin, age, disability, or v
 status.</p>
 ```
 
-If the agency is captive or operates under an upline's name, the footer must reflect
-whatever the carrier or IMO requires. Ask before assuming the wording above is
-approved for that agency.
+If the agency operates under a carrier or IMO that requires particular advertising
+wording, that wording wins. Ask before assuming the footer above is approved for
+that agency — then paste their required wording into
+`compliance_footer` in `config/agency.json`. Everything that generates or checks a
+posting reads that field and uses it verbatim, so the carrier's wording is what ships.
 
 ## Before publishing
 
@@ -71,5 +73,5 @@ Run this check on every posting:
 1. Any number that could be read as pay? → remove it.
 2. Any promise about what the candidate will get? → make it conditional or remove it.
 3. Every provision in "What we provide" traceable to `config/agency.json`? → if not, cut it.
-4. `1099` present, production-based earnings stated, remote stated, footer attached,
+4. `1099` present, independent contractor (1099) contract stated, remote stated, footer attached,
    and none of the Manatal-flagged phrasings above? → if not, fix.

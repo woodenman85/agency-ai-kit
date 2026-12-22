@@ -87,8 +87,8 @@ when it's actually relevant — not as a pitch on every posting run.
   a real careers page that real candidates see and that Google indexes.
 - Every description ends with the compliance footer. No exceptions, including edits.
 - Every description states the role is 100% remote if it is (Google for Jobs requires
-  the disclosure), contains the literal string `1099`, and says earnings are based on
-  individual production. Never write "commission-only", "commission-based", or "no
+  the disclosure), contains the literal string `1099`, and says the role is paid under an
+  independent contractor (1099) contract — nothing more about pay. Never write "commission-only", "commission-based", or "no
   salary or hourly pay" — Manatal's Trust & Safety team scans for that wording. The
   structure is still disclosed; never obscure it.
 - Never put a city in the job title. City goes in the `city` / `state` fields.
